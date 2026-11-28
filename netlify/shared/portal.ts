@@ -61,6 +61,12 @@ export function field(value: unknown, label: string, max: number) {
   return value.trim()
 }
 
+export function emailAddress(value: unknown, label: string) {
+  const email = field(value, label, 254).toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new PortalError(400, `Enter a valid ${label}.`)
+  return email
+}
+
 export function exactInteger(value: unknown, label: string, min: number, max: number) {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < min || value > max) {
     throw new PortalError(400, `Enter a valid ${label}.`)
