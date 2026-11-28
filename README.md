@@ -4,6 +4,10 @@ Students sign in with their school ID, view grades by school year and semester, 
 
 ## Getting started
 
+### Basic account signup
+
+Anyone can select **Create a basic account** and verify their email without school approval. Basic accounts cannot access grades or staff tools. Identity registration must be open, with email confirmation enabled.
+
 ### Administrator setup and sign-in
 
 1. For first-time setup, open Manage and search for 'environment variables'. Set `PORTAL_ADMIN_EMAIL` to an email you control that is not already registered in the portal. Set `PORTAL_ADMIN_PASSWORD` to a strong, unique password. Make both variables available to Functions in the deploy context where you are setting up the account, then deploy the site.
@@ -12,11 +16,11 @@ Students sign in with their school ID, view grades by school year and semester, 
 
 ### Teacher and student access
 
-As an alternative to creating a teacher account in the portal, open Manage and search for 'Identity' to invite the teacher's email address. When they accept the invitation and set a password, the portal grants the `teacher` role automatically. Use invite-only registration for the school.
+As an alternative to creating a teacher account in the portal, open Manage and search for 'Identity' to invite the teacher's email address. When they accept the invitation and set a password, the portal grants the `teacher` role automatically. Public signups do not receive a staff role.
 
 Only invited accounts receive the role automatically. People who register on their own and student accounts never get it. To revoke a teacher's access, remove the `teacher` role from their Identity record or delete the user. A teacher who accepted an invitation before this feature existed may still need the role added by hand.
 
-In the portal, an approved teacher can add a student using their school ID, name, and registered email. A password setup link is sent to that email. If delivery fails, the student can request a link via **Forgot password?**. Once the password is set, the student uses their school ID rather than email to sign in.
+In the portal, an approved teacher can add a student using their school ID, name, and school-record email. If a basic account has already verified that email, this links the account to the new student record. Otherwise a newly created student account receives a password setup link. If delivery fails, the student can request a link via **Forgot password?**. Students use their school ID to sign in and can only access their own records.
 
 Removing a student takes them off the active roster and revokes their portal access immediately. Academic records are retained. Staff sessions last up to four hours; removing a teacher's Identity role prevents new sessions, not existing ones.
 

@@ -109,7 +109,7 @@ function WorkspaceDialog({ action, onClose, onSuccess, onExpired }) {
   const titles = { teacher: 'Add teacher', student: 'Add student', grade: item ? 'Edit grade' : 'Add grade', remove: 'Remove student?', review: 'Request a grade review', complete: 'Mark request reviewed?' }
   const descriptions = {
     teacher: 'Create an account the teacher can use right away. Use an email they can access for password resets.',
-    student: 'Create an account using the student’s school ID and email. They’ll use the email to set a password.',
+    student: 'Use the student’s school ID and email. If they already have a verified basic account at that email, it will be linked to this record.',
     grade: 'Save a percentage grade for a subject, school year, and semester.',
     remove: `Remove ${item?.name ?? ''} from the active roster and revoke their portal access. Their academic record is retained.`,
     review: item ? `Explain what you’d like checked for ${item.subject}. Requests are handled in the order they arrive.` : '',
@@ -123,7 +123,8 @@ function WorkspaceDialog({ action, onClose, onSuccess, onExpired }) {
       try {
         if (type === 'student') {
           const result = await api('/api/students/create', Object.fromEntries(form))
-          onSuccess(result.emailSent ? 'Student account created. A password setup email was sent.' : 'Student account created. Ask the student to use Forgot password to set up access.')
+          onSuccess(result.linkedExisting ? 'Account linked. The student can sign in with their school ID and existing password.'
+            : result.emailSent ? 'Student account created. A password setup email was sent.' : 'Student account created. Ask the student to use Forgot password to set up access.')
         } else if (type === 'teacher') {
           await api('/api/admin/teachers', Object.fromEntries(form))
           onSuccess('Teacher account created. They can now sign in on the Teacher tab.')
