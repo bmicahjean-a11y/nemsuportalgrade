@@ -4,7 +4,9 @@ Students sign in with their school ID, view grades by school year and semester, 
 
 ## Getting started
 
-The school administrator invites teacher accounts and assigns the `teacher` role to approved staff. Use invite-only registration for the school. Open Manage and search for 'Identity'.
+To add a teacher, open Manage and search for 'Identity', then invite the teacher's school email. When they open the invitation email and set a password, the portal grants them the `teacher` role automatically, and they can sign in on the **Teacher** tab right away. Use invite-only registration for the school so that only invited staff can create accounts.
+
+Only invited accounts receive the role automatically. People who register on their own and student accounts never get it. To revoke a teacher's access, remove the `teacher` role from their Identity record or delete the user. A teacher who accepted an invitation before this feature existed may still need the role added by hand.
 
 In the portal, an approved teacher can add a student using their school ID, name, and registered email. A password setup link is sent to that email. If delivery fails, the student can request a link via **Forgot password?**. Once the password is set, the student uses their school ID rather than email to sign in.
 
