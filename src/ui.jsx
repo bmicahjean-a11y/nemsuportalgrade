@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BadgeCheck, CircleHelp, LogOut, X } from 'lucide-react'
+import { ArrowRight, BadgeCheck, CircleHelp, Eye, EyeOff, LockKeyhole, LogOut, X } from 'lucide-react'
 
 export async function api(path, body) {
   const response = await fetch(path, body === undefined ? undefined : {
@@ -40,6 +40,15 @@ export function Footer({ onHelp }) {
 
 export function Notice({ children, success = false }) {
   return children ? <div className={`notice${success ? ' success' : ''}`} role={success ? 'status' : 'alert'}>{children}</div> : null
+}
+
+export function PasswordField({ id, newPassword = false, describedBy }) {
+  const [visible, setVisible] = useState(false)
+  return <div className="field-icon"><LockKeyhole size={18} aria-hidden="true" /><input name="password" id={id} type={visible ? 'text' : 'password'}
+    placeholder={newPassword ? 'Create a new password' : 'Enter your password'} required autoComplete={newPassword ? 'new-password' : 'current-password'}
+    minLength={newPassword ? 8 : undefined} maxLength={256} aria-describedby={describedBy} />
+    <button type="button" className="icon-button password-toggle" aria-label={visible ? 'Hide password' : 'Show password'} aria-controls={id} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+  </div>
 }
 
 export function SubmitButton({ pending, children, icon = true }) {

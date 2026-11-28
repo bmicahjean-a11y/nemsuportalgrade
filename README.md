@@ -1,10 +1,18 @@
 # NEMSU Portal Grade
 
-Students sign in with their school ID, view grades by school year and semester, and request grade reviews. Teachers sign in with their approved school email, create or remove student accounts, enter grades, and process review requests.
+Students sign in with their school ID, view grades by school year and semester, and request grade reviews. Teachers sign in with their approved account email, create or remove student accounts, enter grades, and process review requests. The administrator can also manage teacher accounts in the portal.
 
 ## Getting started
 
-To add a teacher, open Manage and search for 'Identity', then invite the teacher's school email. When they open the invitation email and set a password, the portal grants them the `teacher` role automatically, and they can sign in on the **Teacher** tab right away. Use invite-only registration for the school so that only invited staff can create accounts.
+### Administrator setup and sign-in
+
+1. For first-time setup, open Manage and search for 'environment variables'. Set `PORTAL_ADMIN_EMAIL` to an email you control that is not already registered in the portal. Set `PORTAL_ADMIN_PASSWORD` to a strong, unique password. Make both variables available to Functions in the deploy context where you are setting up the account, then deploy the site.
+2. On the portal sign-in page, select **Administrator sign-in** and enter the configured email and password. The portal creates the administrator account on first use, then signs you in. If the account already exists, sign in with its current password instead. You can remove the setup variables and redeploy after confirming access; this does not remove the account. Use **Forgot password?** if you need to reset the password later.
+3. In **Teachers**, select **Add teacher**, enter the teacher's full name and email address (Gmail is accepted), and choose a password of at least 8 characters. The new account appears in the list and can sign in on the **Teacher** tab immediately. Share the password privately; the portal does not email it. The teacher can use **Forgot password?** to set a password only they know.
+
+### Teacher and student access
+
+As an alternative to creating a teacher account in the portal, open Manage and search for 'Identity' to invite the teacher's email address. When they accept the invitation and set a password, the portal grants the `teacher` role automatically. Use invite-only registration for the school.
 
 Only invited accounts receive the role automatically. People who register on their own and student accounts never get it. To revoke a teacher's access, remove the `teacher` role from their Identity record or delete the user. A teacher who accepted an invitation before this feature existed may still need the role added by hand.
 
