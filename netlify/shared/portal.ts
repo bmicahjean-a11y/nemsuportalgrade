@@ -92,6 +92,7 @@ export async function currentSession(request: Request) {
   if (!key) return null
   const [account] = await database().select({
     role: sessions.role,
+    admin: sessions.admin,
     identityId: sessions.identityId,
     studentId: sessions.studentId,
     name: sessions.name,
@@ -106,6 +107,12 @@ export async function requireSession(request: Request, role?: 'teacher' | 'stude
   const account = await currentSession(request)
   if (!account) throw new PortalError(401, 'Please sign in to continue.')
   if (role && account.role !== role) throw new PortalError(403, 'You do not have permission to do that.')
+  return account
+}
+
+export async function requireAdmin(request: Request) {
+  const account = await requireSession(request, 'teacher')
+  if (!account.admin) throw new PortalError(403, 'Only the portal administrator can do that.')
   return account
 }
 

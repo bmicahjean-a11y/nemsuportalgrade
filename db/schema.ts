@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm'
-import { check, index, integer, pgTable, serial, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { boolean, check, index, integer, pgTable, serial, text, timestamp, unique, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const students = pgTable('students', {
   id: serial().primaryKey(),
@@ -40,6 +40,7 @@ export const sessions = pgTable('portal_sessions', {
   identityId: uuid('identity_id').notNull(),
   studentId: integer('student_id').references(() => students.id),
   role: text().notNull(),
+  admin: boolean('is_admin').default(false).notNull(),
   name: text().notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 }, (table) => [index().on(table.expiresAt), index().on(table.studentId)])

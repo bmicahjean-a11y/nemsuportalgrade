@@ -9,8 +9,9 @@ import {
 
 const reviewQueueLock = 77425109
 
-const sessionView = (account: { role: string; name: string; schoolId: string | null } | null) => account && ({
+const sessionView = (account: { role: string; admin: boolean; name: string; schoolId: string | null } | null) => account && ({
   role: account.role,
+  admin: account.role === 'teacher' && account.admin,
   name: account.name,
   schoolId: account.schoolId,
 })
@@ -57,14 +58,16 @@ async function signIn(request: Request, context: Context) {
   const user = await userResponse.json()
   if (typeof user.id !== 'string') throw invalid
   const roles = [user.app_metadata?.roles, user.app_metadata?.authorization?.roles]
-  if (role === 'teacher' && !roles.some((value) => Array.isArray(value) && value.includes('teacher'))) throw invalid
+  const hasRole = (name: string) => roles.some((value) => Array.isArray(value) && value.includes(name))
+  if (role === 'teacher' && !hasRole('teacher')) throw invalid
+  const admin = role === 'teacher' && hasRole('admin')
   if (role === 'student' && user.id !== student?.identityId) throw invalid
 
   const name = student?.name || (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim().slice(0, 100)) || identifier.split('@')[0]
   await deleteSession(request)
-  const cookie = await createSession({ role, name, identityId: user.id, studentId: student?.id })
+  const cookie = await createSession({ role, admin, name, identityId: user.id, studentId: student?.id })
   context.waitUntil(cleanExpired().catch(() => {}))
-  return json({ account: sessionView({ role, name, schoolId: student?.schoolId ?? null }) }, 200, cookie)
+  return json({ account: sessionView({ role, admin, name, schoolId: student?.schoolId ?? null }) }, 200, cookie)
 }
 
 const gradeFields = {
