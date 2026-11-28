@@ -1,24 +1,7 @@
-import type { User, UserSignupEvent, UserValidateEvent } from '@netlify/types'
+import type { User, UserSignupEvent } from '@netlify/types'
 import { eq } from 'drizzle-orm'
 import { database } from '../../db/index.js'
-import { approvedTeachers, students } from '../../db/schema.js'
-
-// Teachers join in one of two ways:
-// - An administrator invites them from the Netlify Identity dashboard.
-// - A teacher already in the portal approves their school email, and they create
-//   their own account (and password) from the Teacher tab, then confirm their email.
-// In both cases the server-controlled `teacher` role is granted here. Student
-// accounts and unapproved self-registrations never receive it.
-
-const normalize = (email: string | undefined) => email?.trim().toLowerCase() || ''
-
-async function lookup(email: string) {
-  const [[student], [approval]] = await Promise.all([
-    database().select({ id: students.id }).from(students).where(eq(students.email, email)).limit(1),
-    database().select({ email: approvedTeachers.email }).from(approvedTeachers).where(eq(approvedTeachers.email, email)).limit(1),
-  ])
-  return { student: Boolean(student), approved: Boolean(approval) }
-}
+import { students } from '../../db/schema.js'
 
 function withTeacherRole(user: User) {
   const appMetadata = user.appMetadata ?? {}
@@ -28,34 +11,16 @@ function withTeacherRole(user: User) {
 }
 
 export default {
-  // Runs when someone submits the sign-up form. Only approved teacher emails may register
-  // themselves; student records are left alone so teacher-created student accounts work.
-  async userValidate(event: UserValidateEvent) {
-    const email = normalize(event.user.email)
-    if (event.user.invitedAt) return
-    if (!email) return event.deny()
-    try {
-      const { student, approved } = await lookup(email)
-      if (!student && !approved) return event.deny()
-    } catch {
-      console.error('Sign-up check failed: approval lookup unavailable.')
-      return event.deny()
-    }
-  },
-
-  // Runs once the account is created (after the email is confirmed for self sign-ups,
-  // or after an invitation is accepted).
   async userSignup(event: UserSignupEvent) {
     const { user } = event
-    const email = normalize(user.email)
-    if (!email) return
+    const email = user.email?.trim().toLowerCase()
+    if (!email || !user.invitedAt) return
 
     try {
-      const { student, approved } = await lookup(email)
+      const [student] = await database().select({ id: students.id }).from(students).where(eq(students.email, email)).limit(1)
       if (student) return
-      if (!user.invitedAt && !approved) return
     } catch {
-      console.error('Teacher role assignment skipped: approval lookup failed.')
+      console.error('Teacher role assignment skipped: roster lookup failed.')
       return
     }
 
