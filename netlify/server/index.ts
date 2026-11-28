@@ -19,6 +19,7 @@ const sessionView = (account: { role: string; admin: boolean; name: string; scho
 async function signIn(request: Request, context: Context) {
   const body = await readBody(request)
   const role = body.role === 'teacher' ? 'teacher' : 'student'
+  const administrator = role === 'teacher' && body.administrator === true
   const identifier = role === 'teacher' ? field(body.identifier, 'school email', 254).toLowerCase() : schoolIdentifier(body.identifier)
   const password = body.password
   if (typeof password !== 'string' || !password.length || password.length > 256) {
@@ -31,7 +32,7 @@ async function signIn(request: Request, context: Context) {
   )).limit(1))[0] : null
   const invalid = new PortalError(401, role === 'student'
     ? 'The school ID or password doesn’t match an active student account.'
-    : 'The email or password doesn’t match an approved teacher account.')
+    : administrator ? 'The administrator email or password doesn’t match. Check your credentials and try again.' : 'The email or password doesn’t match an approved teacher account.')
   if (role === 'student' && !student) throw invalid
 
   const site = process.env.URL || context.site.url
@@ -61,6 +62,7 @@ async function signIn(request: Request, context: Context) {
   const hasRole = (name: string) => roles.some((value) => Array.isArray(value) && value.includes(name))
   if (role === 'teacher' && !hasRole('teacher')) throw invalid
   const admin = role === 'teacher' && hasRole('admin')
+  if (administrator && !admin) throw new PortalError(403, 'This account doesn’t have administrator access. Use the Teacher sign-in instead.')
   if (role === 'student' && user.id !== student?.identityId) throw invalid
 
   const name = student?.name || (typeof user.user_metadata?.full_name === 'string' && user.user_metadata.full_name.trim().slice(0, 100)) || identifier.split('@')[0]

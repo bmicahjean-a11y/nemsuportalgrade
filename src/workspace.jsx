@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowDownWideNarrow, ArrowRight, BookOpen, Check, ChevronRight, Clock3, FileText, GraduationCap, ListOrdered, Plus, RefreshCw, Search, Trash2, UsersRound } from 'lucide-react'
-import { api, dateLabel, Modal, Notice, semesterLabel, SubmitButton, useSubmission, yearLabel } from './ui.jsx'
+import { ArrowDownWideNarrow, ArrowRight, BookOpen, Check, ChevronRight, Clock3, FileText, GraduationCap, ListOrdered, Plus, Presentation, RefreshCw, Search, ShieldCheck, Trash2, UsersRound } from 'lucide-react'
+import { api, dateLabel, Modal, Notice, PasswordField, semesterLabel, SubmitButton, useSubmission, yearLabel } from './ui.jsx'
 
 function useRecords(path, key, revision, onExpired) {
   const [state, setState] = useState({ path: null, items: [], error: '', loading: false })
@@ -82,11 +82,33 @@ function Queue({ records, teacher, onComplete, onChoose, onRefresh, onGrades }) 
   </>
 }
 
+function Teachers({ records, onRefresh, onAdd }) {
+  return <>
+    <SectionTitle title="Teachers" description="Manage which staff members can sign in as teachers.">
+      <button className="button primary" type="button" onClick={onAdd}><Plus size={18} /> Add teacher</button>
+    </SectionTitle>
+    {records.error ? <div className="teacher-list-error">
+      <Notice>{records.error}</Notice>
+      <button type="button" className="button secondary" onClick={onRefresh}><RefreshCw size={16} /> Try again</button>
+    </div> : records.loading && !records.items.length ? <p className="loading-state" role="status">Loading teacher accounts…</p>
+      : !records.items.length ? <Empty icon={Presentation} title="No teacher accounts yet">Choose Add teacher to give a staff member access to the portal.</Empty> : null}
+    {records.items.length > 0 && <div className="table-scroll"><table className="teachers-table">
+      <caption className="sr-only">Teacher accounts</caption>
+      <thead><tr><th scope="col">Name</th><th scope="col">Email address</th><th scope="col">Access</th></tr></thead>
+      <tbody>{records.items.map((account) => <tr key={account.id}>
+        <td className="table-name">{account.name || 'Name not set'}</td><td>{account.email || 'Email not set'}</td>
+        <td>{account.admin ? <span className="grade-chip administrator-chip"><ShieldCheck size={14} aria-hidden="true" /> Administrator</span> : 'Teacher'}</td>
+      </tr>)}</tbody>
+    </table></div>}
+  </>
+}
+
 function WorkspaceDialog({ action, onClose, onSuccess, onExpired }) {
   const { pending, error, run } = useSubmission()
   const { type, item } = action
-  const titles = { student: 'Add student', grade: item ? 'Edit grade' : 'Add grade', remove: 'Remove student?', review: 'Request a grade review', complete: 'Mark request reviewed?' }
+  const titles = { teacher: 'Add teacher', student: 'Add student', grade: item ? 'Edit grade' : 'Add grade', remove: 'Remove student?', review: 'Request a grade review', complete: 'Mark request reviewed?' }
   const descriptions = {
+    teacher: 'Create an account the teacher can use right away. Use an email they can access for password resets.',
     student: 'Create an account using the student’s school ID and email. They’ll use the email to set a password.',
     grade: 'Save a percentage grade for a subject, school year, and semester.',
     remove: `Remove ${item?.name ?? ''} from the active roster and revoke their portal access. Their academic record is retained.`,
@@ -102,6 +124,9 @@ function WorkspaceDialog({ action, onClose, onSuccess, onExpired }) {
         if (type === 'student') {
           const result = await api('/api/students/create', Object.fromEntries(form))
           onSuccess(result.emailSent ? 'Student account created. A password setup email was sent.' : 'Student account created. Ask the student to use Forgot password to set up access.')
+        } else if (type === 'teacher') {
+          await api('/api/admin/teachers', Object.fromEntries(form))
+          onSuccess('Teacher account created. They can now sign in on the Teacher tab.')
         } else if (type === 'grade') {
           await api('/api/grades', { studentId: action.studentId, year: Number(form.get('year')), semester: Number(form.get('semester')), subject: form.get('subject'), score: Number(form.get('score')) })
           onSuccess('Grade saved.')
@@ -125,6 +150,14 @@ function WorkspaceDialog({ action, onClose, onSuccess, onExpired }) {
   const schoolYear = new Date().getFullYear() - (new Date().getMonth() < 7 ? 1 : 0)
   return <Modal title={titles[type]} description={descriptions[type]} onClose={onClose}>
     <form className="dialog-form" onSubmit={submit}>
+      {type === 'teacher' && <>
+        <label className="field">Full name<input name="name" autoComplete="off" maxLength={100} required /></label>
+        <label className="field">Email address<input name="email" type="email" autoComplete="off" placeholder="name@example.com" maxLength={254} required /></label>
+        <div className="field"><label htmlFor="teacher-password">Password</label>
+          <PasswordField id="teacher-password" newPassword describedBy="teacher-password-hint" />
+          <p className="field-hint" id="teacher-password-hint">Use at least 8 characters. Share the password privately with the teacher.</p>
+        </div>
+      </>}
       {type === 'student' && <>
         <label className="field">Full name<input name="name" autoComplete="off" maxLength={100} required /></label>
         <label className="field">School ID<input name="schoolId" maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9\-]*" title="Letters, numbers, and hyphens" required /></label>
@@ -142,20 +175,23 @@ function WorkspaceDialog({ action, onClose, onSuccess, onExpired }) {
       <Notice>{error}</Notice>
       <div className="dialog-actions"><button type="button" className="button secondary" onClick={onClose} disabled={pending}>Cancel</button>
         {type === 'remove' ? <button type="submit" className="button destructive" disabled={pending}>{pending ? 'Removing…' : 'Remove student'}</button>
-          : <SubmitButton pending={pending} icon={false}>{({ student: 'Create account', grade: 'Save grade', review: 'Join review queue', complete: 'Mark reviewed' })[type]}</SubmitButton>}</div>
+          : <SubmitButton pending={pending} icon={false}>{({ teacher: 'Create teacher account', student: 'Create account', grade: 'Save grade', review: 'Join review queue', complete: 'Mark reviewed' })[type]}</SubmitButton>}</div>
     </form>
   </Modal>
 }
 
 export function Workspace({ account, onExpired, globalError }) {
   const teacher = account.role === 'teacher'
-  const [tab, setTab] = useState(teacher ? 'students' : 'grades')
+  const administrator = teacher && account.admin === true
+  const [tab, setTab] = useState(administrator ? 'teachers' : teacher ? 'students' : 'grades')
   const [selected, setSelected] = useState(null)
   const [search, setSearch] = useState('')
   const [revision, setRevision] = useState(0)
   const [action, setAction] = useState(null)
   const [notice, setNotice] = useState('')
   const tabs = teacher ? [['students', 'Students', UsersRound], ['grades', 'Grades', BookOpen], ['queue', 'Review queue', ListOrdered]] : [['grades', 'My grades', BookOpen], ['queue', 'My reviews', ListOrdered]]
+  if (administrator) tabs.unshift(['teachers', 'Teachers', Presentation])
+  const teachers = useRecords(administrator && tab === 'teachers' ? '/api/admin/teachers' : null, 'teachers', revision, onExpired)
   const roster = useRecords(teacher ? '/api/students' : null, 'students', revision, onExpired)
   const student = roster.items.find((item) => item.id === selected) ?? roster.items[0]
   const grades = useRecords(tab === 'grades' ? (teacher ? student ? `/api/grades?student=${student.id}` : null : '/api/grades') : null, 'grades', revision, onExpired)
@@ -165,10 +201,11 @@ export function Workspace({ account, onExpired, globalError }) {
   const onSuccess = (message) => { setAction(null); setNotice(message); refresh() }
 
   return <main id="content" className="site-frame workspace">
-    <section className="workspace-banner"><div><p className="eyebrow">{teacher ? 'TEACHER WORKSPACE' : 'STUDENT WORKSPACE'}</p><h1>Welcome, {account.name}</h1><p>{teacher ? 'Manage student accounts, publish grades, and work through review requests.' : 'View your academic record and keep track of any grade review requests.'}</p></div><div className="account-chip"><GraduationCap size={21} /><span>{teacher ? 'Teacher access' : account.schoolId}</span></div></section>
+    <section className="workspace-banner"><div><p className="eyebrow">{administrator ? 'ADMINISTRATOR WORKSPACE' : teacher ? 'TEACHER WORKSPACE' : 'STUDENT WORKSPACE'}</p><h1>Welcome, {account.name}</h1><p>{administrator ? 'Manage teacher access alongside student records and grade reviews.' : teacher ? 'Manage student accounts, publish grades, and work through review requests.' : 'View your academic record and keep track of any grade review requests.'}</p></div><div className="account-chip">{administrator ? <ShieldCheck size={21} /> : <GraduationCap size={21} />}<span>{administrator ? 'Administrator access' : teacher ? 'Teacher access' : account.schoolId}</span></div></section>
     <nav className="workspace-nav" aria-label="School workspace">{tabs.map(([key, label, Icon]) => <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => { setTab(key); setNotice('') }}><Icon size={18} />{label}</button>)}</nav>
-    <section className="workspace-panel" aria-busy={tab === 'queue' ? queue.loading : tab === 'grades' ? grades.loading : roster.loading}>
+    <section className="workspace-panel" aria-busy={tab === 'teachers' ? teachers.loading : tab === 'queue' ? queue.loading : tab === 'grades' ? grades.loading : roster.loading}>
       <Notice>{globalError}</Notice><Notice success>{notice}</Notice>
+      {administrator && tab === 'teachers' && <Teachers records={teachers} onRefresh={refresh} onAdd={() => setAction({ type: 'teacher' })} />}
       {tab === 'students' && <>
         <SectionTitle title="Student roster" description="Create accounts and manage access to the portal."><button className="button primary" type="button" onClick={() => setAction({ type: 'student' })}><Plus size={18} /> Add student</button></SectionTitle>
         <Roster records={roster} search={search} onSearch={setSearch} onRemove={(item) => setAction({ type: 'remove', item })} onChoose={chooseStudent} onRefresh={refresh} />
@@ -184,6 +221,6 @@ export function Workspace({ account, onExpired, globalError }) {
         <Queue records={queue} teacher={teacher} onChoose={chooseStudent} onComplete={(item) => setAction({ type: 'complete', item })} onRefresh={refresh} onGrades={() => setTab('grades')} />
       </>}
     </section>
-    {action && <WorkspaceDialog action={action} onClose={() => setAction(null)} onSuccess={onSuccess} onExpired={onExpired} />}
+    {action && (action.type !== 'teacher' || administrator) && <WorkspaceDialog action={action} onClose={() => setAction(null)} onSuccess={onSuccess} onExpired={onExpired} />}
   </main>
 }

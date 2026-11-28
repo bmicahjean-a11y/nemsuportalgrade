@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { acceptInvite, logout as identityLogout, requestPasswordRecovery, updateUser } from '@netlify/identity'
-import { ArrowLeft, BookOpen, Eye, EyeOff, GraduationCap, IdCard, ListOrdered, LockKeyhole, Mail, Presentation } from 'lucide-react'
-import { api, Notice, SubmitButton, useSubmission } from './ui.jsx'
+import { ArrowLeft, BookOpen, GraduationCap, IdCard, ListOrdered, LockKeyhole, Mail, Presentation, ShieldCheck } from 'lucide-react'
+import { api, Notice, PasswordField, SubmitButton, useSubmission } from './ui.jsx'
 
 function Welcome() {
   return <section className="welcome" aria-label="About NEMSU Portal Grade">
@@ -15,13 +15,20 @@ function Welcome() {
   </section>
 }
 
-function PasswordField({ newPassword = false }) {
-  const [visible, setVisible] = useState(false)
-  return <div className="field-icon"><LockKeyhole size={18} /><input name="password" id="password" type={visible ? 'text' : 'password'}
-    placeholder={newPassword ? 'Create a new password' : 'Enter your password'} required autoComplete={newPassword ? 'new-password' : 'current-password'}
-    minLength={newPassword ? 8 : undefined} maxLength={256} />
-    <button type="button" className="icon-button password-toggle" aria-label={visible ? 'Hide password' : 'Show password'} aria-pressed={visible} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-  </div>
+async function signInAdministrator(email, password) {
+  const credentials = { role: 'teacher', administrator: true, identifier: email, password }
+  try {
+    return await api('/api/login', credentials)
+  } catch (signInError) {
+    if (signInError.status !== 401) throw signInError
+    try {
+      await api('/api/admin/setup', { email, password })
+    } catch (setupError) {
+      if (setupError.status === 404) throw signInError
+      throw setupError
+    }
+    return api('/api/login', credentials)
+  }
 }
 
 export function AuthPage({ callback, onFinished, onSignedIn, startupError, loading }) {
@@ -29,7 +36,8 @@ export function AuthPage({ callback, onFinished, onSignedIn, startupError, loadi
   const [mode, setMode] = useState('login')
   const [note, setNote] = useState('')
   const { pending, error, setError, run } = useSubmission()
-  const teacher = role === 'teacher'
+  const administrator = role === 'admin'
+  const teacher = role === 'teacher' || administrator
   const newPassword = callback?.type === 'recovery' || callback?.type === 'invite'
   const recover = mode === 'recovery' && !newPassword
 
@@ -59,7 +67,9 @@ export function AuthPage({ callback, onFinished, onSignedIn, startupError, loadi
         switchMode('login')
         setNote('If there’s an account for that email, check your inbox for a password link.')
       } else {
-        const result = await api('/api/login', { role, identifier: input.get('identifier'), password: input.get('password') })
+        const identifier = input.get('identifier')
+        const password = input.get('password')
+        const result = administrator ? await signInAdministrator(identifier, password) : await api('/api/login', { role, identifier, password })
         onSignedIn(result.account)
       }
     })
@@ -70,13 +80,13 @@ export function AuthPage({ callback, onFinished, onSignedIn, startupError, loadi
     <section className="sign-in" aria-busy={loading}>
       <div className="auth-inner">
         <div className="auth-heading">
-          <div className="auth-mark"><LockKeyhole size={22} strokeWidth={1.65} /></div>
+          <div className="auth-mark">{administrator && !recover && !newPassword ? <ShieldCheck size={22} strokeWidth={1.65} /> : <LockKeyhole size={22} strokeWidth={1.65} />}</div>
           <p className="eyebrow">ACCOUNT ACCESS</p>
-          <h2>{newPassword ? 'Set your password' : recover ? 'Reset your password' : 'Welcome back'}</h2>
-          <p>{newPassword ? 'Choose a password for your school portal account.' : recover ? 'Enter the email linked to your account and we’ll send you a reset link.' : 'Sign in to your school portal to get started.'}</p>
+          <h2>{newPassword ? 'Set your password' : recover ? 'Reset your password' : administrator ? 'Administrator sign-in' : 'Welcome back'}</h2>
+          <p>{newPassword ? 'Choose a password for your school portal account.' : recover ? 'Enter the email linked to your account and we’ll send you a reset link.' : administrator ? 'Sign in to manage teacher accounts. For first-time setup, use the administrator email and password configured for this portal.' : 'Sign in to your school portal to get started.'}</p>
         </div>
 
-        {!newPassword && !recover && <div className="role-switch" role="group" aria-label="Sign-in role">
+        {!newPassword && !recover && !administrator && <div className="role-switch" role="group" aria-label="Sign-in role">
           <button type="button" aria-pressed={!teacher} onClick={() => switchRole('student')} disabled={pending}><GraduationCap size={19} /> Student</button>
           <button type="button" aria-pressed={teacher} onClick={() => switchRole('teacher')} disabled={pending}><Presentation size={18} /> Teacher</button>
         </div>}
@@ -84,17 +94,17 @@ export function AuthPage({ callback, onFinished, onSignedIn, startupError, loadi
         <form key={`${role}-${mode}-${newPassword}`} className="auth-form" onSubmit={submit}>
           {recover && <label className="field" htmlFor="email">Account email<div className="field-icon"><Mail size={18} /><input name="email" id="email" type="email" placeholder="Enter your registered email" maxLength={254} autoComplete="email" required /></div></label>}
           {!recover && <>
-            {!newPassword && <label className="field" htmlFor="identifier">{teacher ? 'School email' : 'School ID'}<div className="field-icon">
+            {!newPassword && <label className="field" htmlFor="identifier">{administrator ? 'Administrator email' : teacher ? 'Account email' : 'School ID'}<div className="field-icon">
               {teacher ? <Mail size={18} /> : <IdCard size={18} />}
-              <input name="identifier" id="identifier" type={teacher ? 'email' : 'text'} placeholder={teacher ? 'Enter your school email' : 'Enter your school ID'} autoComplete="username" maxLength={teacher ? 254 : 40} autoCapitalize="none" spellCheck="false" required />
+              <input name="identifier" id="identifier" type={teacher ? 'email' : 'text'} placeholder={teacher ? 'Enter your account email' : 'Enter your school ID'} autoComplete="username" maxLength={teacher ? 254 : 40} autoCapitalize="none" spellCheck="false" required />
             </div></label>}
             <div className="field"><div className="label-row"><label htmlFor="password">{newPassword ? 'New password' : 'Password'}</label>
-              {!newPassword && <button type="button" className="text-button" disabled={pending} onClick={() => switchMode('recovery')}>Forgot password?</button>}</div><PasswordField newPassword={newPassword} /></div>
+              {!newPassword && <button type="button" className="text-button" disabled={pending} onClick={() => switchMode('recovery')}>Forgot password?</button>}</div><PasswordField id="password" newPassword={newPassword} /></div>
             {newPassword && <label className="field" htmlFor="confirm">Confirm password<input type="password" id="confirm" name="confirm" minLength={8} maxLength={256} autoComplete="new-password" required /></label>}
           </>}
           <Notice>{error || startupError}</Notice>
           <Notice success>{note}</Notice>
-          <SubmitButton pending={pending || loading}>{newPassword ? 'Save password' : recover ? 'Send reset link' : teacher ? 'Sign in as teacher' : 'Sign in as student'}</SubmitButton>
+          <SubmitButton pending={pending || loading}>{newPassword ? 'Save password' : recover ? 'Send reset link' : administrator ? 'Sign in as administrator' : teacher ? 'Sign in as teacher' : 'Sign in as student'}</SubmitButton>
         </form>
         {recover || newPassword ? <button type="button" className="text-button back-link" disabled={pending} onClick={() => {
           if (newPassword) run(async () => {
@@ -105,7 +115,11 @@ export function AuthPage({ callback, onFinished, onSignedIn, startupError, loadi
           })
           else switchMode('login')
         }}><ArrowLeft size={16} /> Back to sign in</button>
-          : <div className="auth-hint"><span className="info-symbol" aria-hidden="true">i</span><span>{teacher ? 'Teacher accounts are invited by the school administrator.' : 'New student? Your teacher creates your portal account.'}</span></div>}
+          : administrator ? <button type="button" className="text-button back-link" disabled={pending} onClick={() => switchRole('teacher')}><ArrowLeft size={16} /> Back to student and teacher sign-in</button>
+            : <div className="auth-alternatives">
+              <div className="auth-hint"><span className="info-symbol" aria-hidden="true">i</span><span>{teacher ? 'The school administrator creates or invites teacher accounts.' : 'New student? Your teacher creates your portal account.'}</span></div>
+              <button type="button" className="text-button admin-sign-in" disabled={pending} onClick={() => switchRole('admin')}><ShieldCheck size={16} aria-hidden="true" /> Administrator sign-in</button>
+            </div>}
       </div>
     </section>
   </main>

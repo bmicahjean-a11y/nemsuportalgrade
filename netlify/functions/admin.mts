@@ -9,9 +9,6 @@ import { emailAddress, failure, field, json, PortalError, readBody, requireAdmin
 // Administrator tools. Account creation needs the Identity operator token, which is only
 // available to Netlify Functions, so these routes live here rather than in the portal server.
 //
-// The first administrator account is created from the PORTAL_ADMIN_EMAIL and
-// PORTAL_ADMIN_PASSWORD project environment variables. Signing in on the Teacher tab with
-// exactly those credentials creates the account once; after that it is an ordinary login.
 export const config = { path: ['/api/admin/setup', '/api/admin/teachers'] }
 
 const sameSecret = (a: string, b: string) => {
