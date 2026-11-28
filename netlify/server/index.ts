@@ -1,9 +1,9 @@
 import type { Context } from '@netlify/server'
 import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm'
 import { database } from '../../db/index.js'
-import { grades, reviews, sessions, students } from '../../db/schema.js'
+import { approvedTeachers, grades, reviews, sessions, students } from '../../db/schema.js'
 import {
-  cleanExpired, clearSessionCookie, createSession, currentSession, deleteSession, exactInteger,
+  cleanExpired, clearSessionCookie, createSession, currentSession, deleteSession, emailAddress, exactInteger,
   failure, field, json, PortalError, readBody, requireSession, schoolIdentifier, throttle,
 } from '../shared/portal.js'
 
@@ -110,6 +110,32 @@ export default async function handle(request: Request, context: Context) {
           return record
         })
         if (!removed) throw new PortalError(404, 'This student account is no longer active.')
+        return json({ ok: true })
+      }
+      case 'GET /api/teachers/approved': {
+        await requireSession(request, 'teacher')
+        const list = await database().select({ email: approvedTeachers.email, approvedAt: approvedTeachers.approvedAt })
+          .from(approvedTeachers).orderBy(asc(approvedTeachers.email)).limit(500)
+        return json({ approvals: list })
+      }
+      case 'POST /api/teachers/approve': {
+        const account = await requireSession(request, 'teacher')
+        const body = await readBody(request)
+        const email = emailAddress(body.email, 'teacher email')
+        await throttle(['approve-teacher', account.identityId], 100)
+        const [student] = await database().select({ id: students.id }).from(students).where(eq(students.email, email)).limit(1)
+        if (student) throw new PortalError(409, 'That email belongs to a student record and can’t be approved as a teacher.')
+        const [entry] = await database().insert(approvedTeachers).values({ email, approvedBy: account.identityId })
+          .onConflictDoNothing().returning({ email: approvedTeachers.email })
+        if (!entry) throw new PortalError(409, 'That email is already approved.')
+        return json({ ok: true }, 201)
+      }
+      case 'POST /api/teachers/unapprove': {
+        await requireSession(request, 'teacher')
+        const body = await readBody(request)
+        const email = emailAddress(body.email, 'teacher email')
+        const [entry] = await database().delete(approvedTeachers).where(eq(approvedTeachers.email, email)).returning({ email: approvedTeachers.email })
+        if (!entry) throw new PortalError(404, 'That email is no longer on the approved list.')
         return json({ ok: true })
       }
       case 'GET /api/grades': {

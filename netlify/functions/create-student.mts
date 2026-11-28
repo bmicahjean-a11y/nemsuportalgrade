@@ -2,8 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { admin, requestPasswordRecovery } from '@netlify/identity'
 import { and, eq, isNull } from 'drizzle-orm'
 import { database } from '../../db/index.js'
-import { students } from '../../db/schema.js'
-import { failure, field, json, PortalError, readBody, requireSession, schoolIdentifier, throttle } from '../shared/portal.js'
+import { approvedTeachers, students } from '../../db/schema.js'
+import { emailAddress, failure, field, json, PortalError, readBody, requireSession, schoolIdentifier, throttle } from '../shared/portal.js'
 
 export const config = { path: '/api/students/create' }
 
@@ -14,9 +14,10 @@ export default async function createStudent(request: Request) {
     const body = await readBody(request)
     const schoolId = schoolIdentifier(body.schoolId)
     const name = field(body.name, 'student name', 100)
-    const email = field(body.email, 'student email', 254).toLowerCase()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new PortalError(400, 'Enter a valid student email.')
+    const email = emailAddress(body.email, 'student email')
     await throttle(['create-student', account.identityId], 100)
+    const [approval] = await database().select({ email: approvedTeachers.email }).from(approvedTeachers).where(eq(approvedTeachers.email, email)).limit(1)
+    if (approval) throw new PortalError(409, 'That email is approved for a teacher account. Use a different student email.')
 
     const [record] = await database().insert(students).values({ name, email, schoolId }).onConflictDoNothing().returning({ id: students.id })
     if (!record) throw new PortalError(409, 'That school ID or email already belongs to a student record.')

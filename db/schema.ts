@@ -49,3 +49,9 @@ export const loginLimits = pgTable('login_limits', {
   hits: integer().notNull(),
   resetAt: timestamp('reset_at', { withTimezone: true }).notNull(),
 }, (table) => [index().on(table.resetAt)])
+
+export const approvedTeachers = pgTable('approved_teachers', {
+  email: text().primaryKey(),
+  approvedBy: uuid('approved_by').notNull(),
+  approvedAt: timestamp('approved_at', { withTimezone: true }).defaultNow().notNull(),
+})
